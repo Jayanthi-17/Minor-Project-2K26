@@ -1,0 +1,23 @@
+{% extends 'sl_base.html' %}
+{% block title %}{{ doc.title }} - SearchLens{% endblock %}
+{% block contents %}
+<div class="sl-wrap" style="max-width:820px">
+  <div class="sl-docbar">
+    <a href="javascript:history.back()">&larr; Back to results</a>
+  </div>
+  <article class="sl-docpage">
+    <h1>{{ doc.title }}</h1>
+    <div class="sl-meta">
+      {% if doc.category %}<span class="sl-tag good">{{ doc.category }}</span>{% endif %}
+      <span class="sl-tag">{{ doc.source }}</span>
+      <span class="sl-tag">{{ doc.word_count }} words</span>
+      <span class="sl-tag">added {{ doc.created|date:"d M Y" }}</span>
+    </div>
+    <div class="sl-actions" style="margin:0 0 18px">
+      {% if doc.source_url %}<a href="{{ doc.source_url }}" target="_blank" rel="noopener">Original source &nearr;</a>{% endif %}
+      {% if doc.file %}<a href="/media/{{ doc.file }}">Download original file</a>{% endif %}
+    </div>
+    <div class="sl-doc" id="sl-doc" data-q="{{ query }}">{{ doc.text|linebreaks }}</div>
+  </article>
+</div>
+{% endblock %}

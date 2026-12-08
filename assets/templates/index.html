@@ -16,6 +16,12 @@
     <div class="sl-chips" id="sl-recent" data-url="{% url 'usersearchresult1' %}"></div>
   </section>
 
+  <div class="sl-stats">
+    <div><b data-countup="{{ doc_count }}">0</b><span>documents</span></div>
+    <div><b data-countup="{{ category_count }}">0</b><span>categories</span></div>
+    <div><b data-countup="{{ word_total }}">0</b><span>words indexed</span></div>
+  </div>
+
   <h2 class="sl-h2">Choose your portal</h2>
   <section class="sl-portals">
     <a class="sl-portal" href="{% url 'userlogin' %}">

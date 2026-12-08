@@ -1,5 +1,5 @@
 {% extends 'sl_base.html' %}
-{% block title %}Results - SearchLens{% endblock %}
+{% block title %}{{ query }} - SearchLens{% endblock %}
 {% block contents %}
 <div class="sl-wrap">
   <div class="sl-resbar">
@@ -11,55 +11,98 @@
     </form>
   </div>
 
+  {% if query %}
+  <div class="sl-seg">
+    <span>Ranking</span>
+    <a class="{% if rank_used == 'bm25' %}on{% endif %}" href="?filename={{ query|urlencode }}&rank=bm25">BM25</a>
+    {% if ml_ready %}
+    <a class="{% if rank_used == 'ml' %}on{% endif %}" href="?filename={{ query|urlencode }}&rank=ml">ML re-ranked</a>
+    {% else %}
+    <span class="off" title="Train it first: python manage.py train_ranker">ML re-ranked (not trained yet)</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
   {% if qs %}
   <div class="sl-toolbar">
-    <div class="sl-count"><b id="sl-shown">{{ qs|length }}</b> of {{ qs|length }} results</div>
+    <div class="sl-count">About <b>{{ total }}</b> result(s) &middot; {{ elapsed_ms }} ms &middot; showing <b id="sl-shown">{{ qs|length }}</b> on this page</div>
     <div class="sl-tools">
       <button class="sl-tab on" data-sort="weight">Best match</button>
       <button class="sl-tab" data-sort="name">A &ndash; Z</button>
-      <input class="sl-filter" id="sl-filter" placeholder="Filter results...">
+      <input class="sl-filter" id="sl-filter" placeholder="Filter this page...">
     </div>
   </div>
+  {% if rank_used == 'ml' and capped %}<div class="sl-alert ok">The ML model re-ordered the best {{ candidates }} of {{ total_all }} BM25 matches. Switch to BM25 to page through all of them.</div>{% endif %}
+  {% if mode == 'OR' %}<div class="sl-alert" style="background:color-mix(in srgb,var(--warn) 12%,transparent);border-color:color-mix(in srgb,var(--warn) 45%,transparent)">No document contains all your words, so these results match <b>any</b> of them.</div>{% endif %}
 
-  <div class="sl-list" id="sl-list">
+  <div class="sl-list" id="sl-list" data-offset="{{ offset }}">
     {% for x in qs %}
     <article class="sl-card" data-weight="{{ x.weight }}" data-score="{{ x.score }}" data-name="{{ x.filename }}">
       <div class="sl-top">
-        <div class="sl-num">{{ forloop.counter }}</div>
-        <div class="sl-title">{{ x.filename }}</div>
+        <div class="sl-num">{{ offset|add:forloop.counter }}</div>
+        <div class="sl-title"><a href="{% url 'document' x.id %}?q={{ query|urlencode }}">{{ x.filename }}</a></div>
+        {% if rank_used == 'ml' %}
+          {% if x.moved > 0 %}<span class="sl-move up" title="ML moved this up from #{{ x.bm25_pos }}">&#9650; {{ x.moved_abs }}</span>
+          {% elif x.moved < 0 %}<span class="sl-move down" title="ML moved this down from #{{ x.bm25_pos }}">&#9660; {{ x.moved_abs }}</span>
+          {% else %}<span class="sl-move same" title="Same place as BM25">&ndash;</span>{% endif %}
+        {% endif %}
       </div>
       <div class="sl-meta">
-        <span class="sl-tag">Rank tier {{ x.rank }}</span>
-        {% if x.label == "1" %}<span class="sl-tag good">Relevant</span>{% else %}<span class="sl-tag">Low weight</span>{% endif %}
-        <span class="sl-tag">Match score {{ x.score }}</span>
-        <span class="sl-tag">ML weight {{ x.weight|floatformat:1 }}</span>
+        {% if x.category %}<span class="sl-tag good">{{ x.category }}</span>{% endif %}
+        <span class="sl-tag">{{ x.source }}</span>
+        <span class="sl-tag">{{ x.word_count }} words</span>
+        <span class="sl-tag">BM25 {{ x.bm25|floatformat:2 }}</span>
+        {% if rank_used == 'ml' %}<span class="sl-tag good">ML score {{ x.score|floatformat:0 }}</span>{% endif %}
       </div>
-      {% if x.snippet %}<p class="sl-snip">{{ x.snippet }}</p>{% endif %}
+      {% if x.snippet %}<p class="sl-snip" data-hl="1">{{ x.snippet|safe }}</p>{% endif %}
       <div class="sl-bar"><i></i></div>
       <div class="sl-actions">
         <button type="button" class="sl-why">Why this rank?</button>
-        <a href="/media/{{ x.file }}">Download</a>
+        <a href="{% url 'document' x.id %}?q={{ query|urlencode }}">Read</a>
+        {% if x.file %}<a href="/media/{{ x.file }}">Download original</a>{% endif %}
       </div>
       <div class="sl-detail">
+        {% if rank_used == 'ml' %}
+        <b>Why the ML model placed this here</b>
+        <ul>
+          <li>BM25 had it at <b>#{{ x.bm25_pos }}</b>; the XGBoost model put it at <b>#{{ x.ml_pos }}</b>.</li>
+          {% for e in x.explain %}
+          <li class="{% if e.up %}sl-pro{% else %}sl-con{% endif %}">{% if e.up %}&#9650; helped:{% else %}&#9660; hurt:{% endif %} {{ e.text }} <small>({{ e.value }})</small></li>
+          {% empty %}
+          <li>The model scored 10 features (BM25 score, title match, phrase match, word frequency, length, ...).</li>
+          {% endfor %}
+          <li>This result is <b class="sl-pct"></b> as strong as the best on this page.</li>
+        </ul>
+        {% else %}
         <b>How this result was ranked</b>
         <ul>
-          <li><b>Match score {{ x.score }}</b>: how often your words appear in the document text, plus a bonus when they appear in the file name.</li>
-          <li><b>ML weight {{ x.weight|floatformat:1 }}</b>: the LDA topic-model weight from the upload step. It breaks ties between equal matches.</li>
-          <li>This result is <b class="sl-pct"></b> as strong as the top match in this list.</li>
-          <li>The weight falls in rank tier <b>{{ x.rank }}</b> (1 is highest, 5 is lowest).</li>
+          <li><b>BM25 score {{ x.bm25|floatformat:2 }}</b>: the ranking formula used by real search engines. Rare words count more than common ones, repeats help with diminishing returns, and document length is normalised.</li>
+          <li>Words in the <b>title count 6&times;</b> more than words in the body.</li>
+          <li>Matching is stemmed, so &ldquo;virus&rdquo; also finds &ldquo;viruses&rdquo;, and a short word also matches longer words that start with it.</li>
+          <li>This result is <b class="sl-pct"></b> as strong as the best match on this page.</li>
         </ul>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
   </div>
+
+  {% if pages > 1 %}
+  <div class="sl-pager">
+    {% if has_prev %}<a class="sl-tab" href="?filename={{ query|urlencode }}&rank={{ rank_used }}&page={{ prev_page }}">&larr; Previous</a>{% endif %}
+    <span class="sl-count">Page {{ page }} of {{ pages }}</span>
+    {% if has_next %}<a class="sl-tab on" href="?filename={{ query|urlencode }}&rank={{ rank_used }}&page={{ next_page }}">Next &rarr;</a>{% endif %}
+  </div>
+  {% endif %}
+
   {% else %}
   <div class="sl-empty">
     {% if indexed_count == 0 %}
-    <h2>No documents are indexed yet</h2>
-    <p>Upload a file as Manager (it is indexed automatically), or run <code>python manage.py index_uploads</code> to index files that were already uploaded.</p>
+    <h2>The library is empty</h2>
+    <p>Load some data first. Run <code>python manage.py import_dataset newsgroups</code> or <code>python manage.py import_wikipedia</code>, or upload files as Manager.</p>
     {% else %}
     <h2>No results for &ldquo;{{ query }}&rdquo;</h2>
-    <p>{{ indexed_count }} document(s) searched. Try a shorter or different keyword.</p>
+    <p>{{ indexed_count }} document(s) searched. Try a different or shorter keyword.</p>
     {% endif %}
   </div>
   {% endif %}

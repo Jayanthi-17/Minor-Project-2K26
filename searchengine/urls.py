@@ -37,6 +37,8 @@ urlpatterns = [
     path('usersearchresult/',user.usersearchresult, name="usersearchresult"),
     path('usersearchresult1/',user.usersearchresult1, name="usersearchresult1"),
     path('weight/', user.weight, name="weight"),
+    path('doc/<int:pk>/', user.document, name='document'),
+    path('ranking-model/', user.ranking_model, name='ranking_model'),
     path('logout/',user.logout,name='logout'),
 
 
@@ -45,6 +47,8 @@ urlpatterns = [
     path('managerregister/',manager.managerregister,name='managerregister'),
     path('managerlogincheck/',manager.managerlogincheck,name='managerlogincheck'),
     path('fileupload/', manager.fileupload, name='fileupload'),
+    path('library/', manager.library, name='library'),
+    path('library/delete/<int:pk>/', manager.library_delete, name='library_delete'),
 
 
 

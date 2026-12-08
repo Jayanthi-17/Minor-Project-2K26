@@ -1,28 +1,30 @@
 {% extends 'managerbase.html' %}
-{% block title %}Upload document - SearchLens{% endblock %}
+{% block title %}Upload documents - SearchLens{% endblock %}
 {% block contents %}
 <div class="sl-wrap sl-auth-wrap">
   <div class="sl-auth sl-wide">
     <div class="sl-auth-ic">&#11014;</div>
-    <h1>Upload a document</h1>
-    <p class="sl-sub">It is analysed and added to the search index automatically.</p>
+    <h1>Upload documents</h1>
+    <p class="sl-sub">Text is extracted and added to the search index automatically.</p>
 
-    {% if not form %}
-    <div class="sl-alert ok">&#10003; Upload complete. The document is now searchable. <a href="{% url 'fileupload' %}">Upload another</a></div>
-    {% else %}
+    {% if result %}
+    <div class="sl-alert {% if result.ok %}ok{% endif %}">{{ result.message }}
+      {% if result.doc_id %}<a href="{% url 'document' result.doc_id %}">View it</a>{% endif %}
+      <a href="{% url 'library' %}">Open library</a></div>
+    {% endif %}
+
     <form class="sl-form" method="post" enctype="multipart/form-data" id="sl-upload">
       {% csrf_token %}
       <div class="sl-drop" id="sl-drop">
         <div class="ic">&#128196;</div>
-        <b>Drag a file here</b><span>or click to choose &middot; .txt files for now</span>
-        <input type="file" name="file" id="sl-file" accept=".txt" required>
+        <b>Drag files here</b><span>or click to choose &middot; PDF, Word (.docx), .txt, .md, .html &middot; several at once</span>
+        <input type="file" name="file" id="sl-file" accept=".txt,.md,.csv,.html,.htm,.pdf,.docx" multiple required>
         <div class="sl-picked" id="sl-picked"></div>
       </div>
-      <label>Document name<input type="text" name="filename" id="sl-fname" placeholder="e.g. corona" required></label>
-      <label>File type<input type="text" name="filetype" id="sl-ftype" placeholder="e.g. txt" required></label>
+      <label>Document name <small>(only used when you choose one file)</small><input type="text" name="filename" id="sl-fname" placeholder="e.g. Corona report"></label>
+      <label>Category <small>(optional, e.g. Health)</small><input type="text" name="category" placeholder="e.g. Health"></label>
       <button class="sl-btn sl-block" type="submit">Upload &amp; index</button>
     </form>
-    {% endif %}
   </div>
 </div>
 {% endblock %}

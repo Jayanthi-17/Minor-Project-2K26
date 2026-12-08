@@ -5,13 +5,12 @@
   <section class="sl-hero" style="padding-top:60px;padding-bottom:10px">
     <span class="sl-pill">&#128737; Admin portal</span>
     <h1>Admin <span class="sl-grad">dashboard</span></h1>
-    <p>Approve accounts and compare how the two models perform.</p>
+    <p>Approve accounts and check how well the ML ranking performs.</p>
   </section>
   <section class="sl-portals" style="margin-bottom:80px">
     <a class="sl-portal" href="{% url 'userdetails' %}"><div class="ic">&#128100;</div><h3>Users</h3><p>Review and activate user accounts.</p><span>Open &rarr;</span></a>
     <a class="sl-portal" href="{% url 'Managerdetails' %}"><div class="ic">&#128194;</div><h3>Managers</h3><p>Review and activate manager accounts.</p><span>Open &rarr;</span></a>
-    <a class="sl-portal" href="{% url 'svm' %}"><div class="ic">&#128208;</div><h3>SVM model</h3><p>Classification report and confusion matrix.</p><span>Open &rarr;</span></a>
-    <a class="sl-portal" href="{% url 'xgboost' %}"><div class="ic">&#128640;</div><h3>XGBoost model</h3><p>Accuracy of the gradient-boosting model.</p><span>Open &rarr;</span></a>
+    <a class="sl-portal" href="{% url 'ranking_model' %}"><div class="ic">&#128640;</div><h3>Ranking model</h3><p>BM25 vs XGBoost re-ranking, measured on held-out topics.</p><span>Open &rarr;</span></a>
   </section>
 </div>
 {% endblock %}

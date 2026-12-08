@@ -1,19 +1,36 @@
 from builtins import Exception
 import os
+import time
 
-from django.shortcuts import render
+from django.shortcuts import render, get_object_or_404
 from django.http import HttpResponse
 from django.contrib import messages
 from django.conf import settings
+from django.db.models import Sum
 
 from user.forms import *
 from user.models import *
 from manager.models import *
-from user.ranking import compute_weight, search_documents, clean_query
+from user.ranking import compute_weight, clean_query
+from user.search_index import run_search
+from user import ltr
+
+PER_PAGE = 10
+
+
+def site_stats():
+    """numbers shown on the home page (zeros if the table is not created yet)"""
+    try:
+        agg = Document.objects.aggregate(words=Sum('word_count'))
+        return {"doc_count": Document.objects.count(),
+                "category_count": Document.objects.exclude(category="").values('category').distinct().count(),
+                "word_total": agg['words'] or 0}
+    except Exception:
+        return {"doc_count": 0, "category_count": 0, "word_total": 0}
 
 
 def index(request):
-    return render(request,'index.html')
+    return render(request, 'index.html', site_stats())
 
 def logout(request):
     return render(request, "index.html")
@@ -102,9 +119,46 @@ def search1(request):
 
 def usersearchresult1(request):
     query = clean_query(request.GET.get('filename'))
-    results = search_documents(query)
+    try:
+        page = max(1, int(request.GET.get('page', 1)))
+    except ValueError:
+        page = 1
+    rank = request.GET.get('rank') or 'ml'               # ML re-ranking is the default once a model is trained
+    started = time.perf_counter()
+    total, results, mode, meta = run_search(query, page, PER_PAGE, rank)
+    elapsed_ms = round((time.perf_counter() - started) * 1000)
+    pages = max(1, -(-total // PER_PAGE))              # round up
     return render(request, 'user/userdisplay.html', {
-        "qs": results,
-        "query": query,
-        "indexed_count": weightmodel.objects.count(),
+        "qs": results, "query": query, "total": total, "mode": mode,
+        "page": page, "pages": pages, "has_prev": page > 1, "has_next": page < pages,
+        "prev_page": page - 1, "next_page": page + 1, "elapsed_ms": elapsed_ms,
+        "first": (page - 1) * PER_PAGE + 1 if total else 0, "last": min(page * PER_PAGE, total),
+        "offset": (page - 1) * PER_PAGE,
+        "indexed_count": Document.objects.count(),
+        "rank_used": meta["rank_used"], "ml_ready": ltr.ml_available(),
+        "capped": meta["capped"], "total_all": meta["total_all"], "candidates": ltr.CANDIDATES,
     })
+
+
+def document(request, pk):
+    doc = get_object_or_404(Document, pk=pk)
+    return render(request, 'user/document.html', {"doc": doc, "query": clean_query(request.GET.get('q'))})
+
+
+def ranking_model(request):
+    """Admin page: how well does the ML re-ranker do compared with plain BM25?"""
+    m = ltr.load_metrics()
+    context = {"m": m}
+    if m:
+        def row(name, a, b):
+            gain = ((b - a) / a * 100) if a else 0.0
+            return {"name": name, "bm25": round(a, 3), "ml": round(b, 3), "bm25_w": round(a * 100),
+                    "ml_w": round(b * 100), "gain": round(gain, 1), "up": gain >= 0}
+        context["rows"] = [row("NDCG@10", m["ndcg10_bm25"], m["ndcg10_ml"]),
+                           row("Precision@10", m["p10_bm25"], m["p10_ml"]),
+                           row("MRR", m["mrr_bm25"], m["mrr_ml"])]
+        imp = sorted(m.get("importance", {}).items(), key=lambda kv: -kv[1])
+        top = imp[0][1] if imp else 1
+        context["importance"] = [{"name": ltr.LABELS.get(f, f), "pct": round(v / top * 100), "value": round(v * 100, 1)}
+                                 for f, v in imp]
+    return render(request, "admin/model.html", context)

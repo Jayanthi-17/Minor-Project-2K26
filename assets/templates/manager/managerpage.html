@@ -4,14 +4,14 @@
 <div class="sl-wrap">
   <section class="sl-hero" style="padding-top:60px;padding-bottom:10px">
     <span class="sl-pill">&#128194; Manager portal</span>
-    <h1>Add documents to <span class="sl-grad">the library</span></h1>
-    <p>Everything you upload is analysed and becomes searchable straight away.</p>
-    <a class="sl-btn" href="{% url 'fileupload' %}" style="display:inline-block">Upload a document</a>
+    <h1>Build the <span class="sl-grad">document library</span></h1>
+    <p>Upload PDFs, Word files and text. Everything is read, indexed and searchable straight away.</p>
+    <a class="sl-btn" href="{% url 'fileupload' %}" style="display:inline-block">Upload documents</a>
   </section>
   <section class="sl-features">
-    <a class="sl-feature" href="{% url 'fileupload' %}"><div class="ic">&#11014;</div><h3>Upload</h3><p>Drag and drop a file. Name and type are filled in for you.</p></a>
-    <div class="sl-feature"><div class="ic">&#9878;</div><h3>Auto-indexing</h3><p>An ML weight is calculated for each file on upload.</p></div>
-    <div class="sl-feature"><div class="ic">&#128269;</div><h3>Search</h3><p>Open the home page and search to test your new documents.</p></div>
+    <a class="sl-feature" href="{% url 'fileupload' %}"><div class="ic">&#11014;</div><h3>Upload</h3><p>Drop several PDF, DOCX or TXT files at once.</p></a>
+    <a class="sl-feature" href="{% url 'library' %}"><div class="ic">&#128218;</div><h3>Library</h3><p>Browse, filter and delete documents. See how big the index is.</p></a>
+    <div class="sl-feature"><div class="ic">&#9889;</div><h3>Instant search</h3><p>New documents can be found by BM25 search the moment they are added.</p></div>
   </section>
 </div>
 {% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'adminbase.html' %}
+{% block title %}Ranking model - SearchLens{% endblock %}
+{% block contents %}
+<div class="sl-wrap" style="padding-bottom:80px">
+  <div class="sl-resbar"><h2 class="sl-h2" style="margin:20px 0 6px">Ranking model</h2></div>
+  <p class="sl-sub" style="margin:0 0 24px">BM25 finds candidates. An XGBoost model re-orders the best {{ m.candidates|default:50 }} of them.</p>
+
+  {% if not m %}
+  <div class="sl-panel" style="text-align:center">
+    <h3>No model trained yet</h3>
+    <p class="sl-sub" style="margin:8px 0 14px">Load data, then train from your terminal:</p>
+    <pre class="sl-pre" style="display:inline-block;text-align:left">python manage.py import_dataset newsgroups
+python manage.py train_ranker</pre>
+  </div>
+  {% else %}
+  <div class="sl-stats">
+    <div><b style="font-size:20px">{{ m.model_type }}</b><span>model</span></div>
+    <div><b data-countup="{{ m.n_categories }}">0</b><span>topics (categories)</span></div>
+    <div><b data-countup="{{ m.n_train_queries }}">0</b><span>training queries</span></div>
+    <div><b data-countup="{{ m.n_test_queries }}">0</b><span>test queries</span></div>
+  </div>
+
+  <div class="sl-panel">
+    <h3>BM25 vs ML re-ranking <small style="color:var(--muted);font-weight:400">&middot; on {{ m.n_test_categories }} topics the model never saw in training</small></h3>
+    {% for r in rows %}
+    <div class="sl-cmp">
+      <div class="nm">{{ r.name }} <span class="sl-gain {% if r.up %}up{% else %}down{% endif %}">{% if r.up %}+{% endif %}{{ r.gain }}%</span></div>
+      <div class="sl-meter" data-value="{{ r.bm25_w }}"><i></i></div><small>BM25 {{ r.bm25 }}</small>
+      <div class="sl-meter ml" data-value="{{ r.ml_w }}"><i></i></div><small>ML {{ r.ml }}</small>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if importance %}
+  <div class="sl-panel">
+    <h3>What the model pays attention to</h3>
+    {% for f in importance %}
+    <div class="sl-cmp"><div class="nm">{{ f.name }} <small style="color:var(--muted)">{{ f.value }}%</small></div>
+      <div class="sl-meter ml" data-value="{{ f.pct }}"><i></i></div></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="sl-panel">
+    <h3>How to read this honestly</h3>
+    <p class="sl-sub" style="text-align:left;margin:0">Each document category counts as a topic. Queries are made from words that describe a topic, and a result is &ldquo;relevant&rdquo; when it belongs to that topic. NDCG@10, Precision@10 and MRR measure how high the relevant documents appear. The numbers come from topics held out of training, so they show how the model copes with new topics. These are automatic labels, not human judgements. Trained {{ m.trained_at }}. Retrain with <code>python manage.py train_ranker</code>.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

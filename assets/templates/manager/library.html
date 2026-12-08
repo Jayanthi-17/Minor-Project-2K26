@@ -1,0 +1,63 @@
+{% extends 'managerbase.html' %}
+{% block title %}Library - SearchLens{% endblock %}
+{% block contents %}
+<div class="sl-wrap">
+  <div class="sl-resbar" style="padding-bottom:0"><h2 class="sl-h2" style="margin:20px 0 6px">Document library</h2></div>
+
+  <div class="sl-stats">
+    <div><b data-countup="{{ doc_total }}">0</b><span>documents</span></div>
+    <div><b data-countup="{{ category_total }}">0</b><span>categories</span></div>
+    <div><b data-countup="{{ word_total }}">0</b><span>words indexed</span></div>
+  </div>
+
+  {% if messages %}{% for message in messages %}<div class="sl-alert ok">{{ message }}</div>{% endfor %}{% endif %}
+
+  {% if categories %}
+  <div class="sl-chips" style="justify-content:flex-start;margin:0 0 14px">
+    <small>Categories:</small>
+    {% for c in categories %}<a class="sl-chip" href="?q={{ c.category|urlencode }}">{{ c.category }} &middot; {{ c.n }}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  <form class="sl-toolbar" method="get">
+    <div class="sl-count">{{ page.paginator.count }} shown</div>
+    <div class="sl-tools">
+      <input class="sl-filter" name="q" value="{{ q }}" placeholder="Search title or category..." style="width:240px">
+      <button class="sl-tab on" type="submit">Filter</button>
+      <a class="sl-tab" href="{% url 'fileupload' %}">+ Upload</a>
+    </div>
+  </form>
+
+  <div class="sl-tablewrap" style="margin-bottom:20px">
+    <table class="sl-table">
+      <thead><tr><th>Title</th><th>Category</th><th>Source</th><th>Words</th><th>Added</th><th></th></tr></thead>
+      <tbody>
+      {% for d in page %}
+        <tr>
+          <td><a href="{% url 'document' d.id %}">{{ d.title|truncatechars:60 }}</a></td>
+          <td>{{ d.category }}</td>
+          <td><span class="sl-badge good">{{ d.source }}</span></td>
+          <td>{{ d.word_count }}</td>
+          <td>{{ d.created|date:"d M Y" }}</td>
+          <td>
+            <form method="post" action="{% url 'library_delete' d.id %}" onsubmit="return confirm('Delete this document?');">
+              {% csrf_token %}<button class="sl-del" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="sl-none">No documents yet. <a href="{% url 'fileupload' %}">Upload some</a> or run <code>python manage.py import_dataset newsgroups</code>.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page.paginator.num_pages > 1 %}
+  <div class="sl-pager" style="margin-bottom:80px">
+    {% if page.has_previous %}<a class="sl-tab" href="?q={{ q|urlencode }}&page={{ page.previous_page_number }}">&larr; Previous</a>{% endif %}
+    <span class="sl-count">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="sl-tab on" href="?q={{ q|urlencode }}&page={{ page.next_page_number }}">Next &rarr;</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
