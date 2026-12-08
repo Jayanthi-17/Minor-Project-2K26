@@ -4,8 +4,8 @@ from django.db import models
 class userModel(models.Model):
     name = models.CharField(max_length=50)
     email = models.EmailField()
-    passwd = models.CharField(max_length=40)
-    cwpasswd = models.CharField(max_length=40)
+    passwd = models.CharField(max_length=128)
+    cwpasswd = models.CharField(max_length=128, blank=True, default="")
     mobileno = models.CharField(max_length=50, default="", editable=True)
     status = models.CharField(max_length=40, default="", editable=True)
 

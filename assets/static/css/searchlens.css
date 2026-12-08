@@ -208,3 +208,8 @@ a.sl-feature{color:inherit!important;display:block}
 .sl-gain{font-size:12px;padding:2px 9px;border-radius:999px;margin-left:8px;border:1px solid}
 .sl-gain.up{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
 .sl-gain.down{color:#f87171;border-color:color-mix(in srgb,#f87171 55%,transparent)}
+
+/* ===== step 6: admin action buttons + status badge ===== */
+button.sl-mini{border:0;cursor:pointer;font-family:inherit}
+.sl-mini.off{background:transparent;border:1px solid var(--card-b);color:var(--muted)!important}
+.sl-badge.bad{color:#f87171;border-color:color-mix(in srgb,#f87171 50%,transparent)}

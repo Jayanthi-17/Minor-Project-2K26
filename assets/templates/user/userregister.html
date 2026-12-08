@@ -6,7 +6,7 @@
     <div class="sl-auth-ic">&#10024;</div>
     <h1>Create your account</h1>
     <p class="sl-sub">User account &middot; takes under a minute.</p>
-    {% if messages %}{% for message in messages %}<div class="sl-alert">{{ message }}</div>{% endfor %}{% endif %}
+    {% if messages %}{% for message in messages %}<div class="sl-alert {% if message.tags == 'success' %}ok{% endif %}">{{ message }}</div>{% endfor %}{% endif %}
     <form class="sl-form" method="post" action="{% url 'userregister' %}">
       {% csrf_token %}
       <label>Full name {{ form.name }}</label>

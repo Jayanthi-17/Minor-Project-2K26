@@ -1,72 +1,63 @@
-from django.shortcuts import render
-from manager.models import *
-from manager.forms import *
-from user.models import *
-from django.http import HttpResponse
+import os
+
 from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-import os
-from builtins import Exception
-from sklearn.model_selection import train_test_split
-from sklearn.svm import SVC
-from sklearn.metrics import classification_report, confusion_matrix
-import pandas as pd
-from django_pandas.io import read_frame
 
+from manager.forms import *
+from manager.models import *
+from user.auth_utils import (clear_failures, find_account, is_locked, register_failure,
+                             role_required, start_session)
+
+MAX_UPLOAD_MB = 15
 
 
 def managerlogin(request):
-    return render(request,'manager/managerlogin.html')
+    return render(request, 'manager/managerlogin.html')
 
 
 def managerregister(request):
-    if request.method=='POST':
-        form1=managerForm(request.POST)
-        if form1.is_valid():
-            form1.save()
-            print("succesfully saved the data")
-            return render(request, 'manager/managerlogin.html')
-            #return HttpResponse("registreration succesfully completed")
-        else:
-            print("form not valied")
-            return HttpResponse("form not valied")
-    else:
-        form=managerForm()
-        return render(request,"manager/managerregister.html",{"form":form})
+    if request.method == 'POST':
+        form = managerForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Account created. An admin must approve it before you can sign in.')
+            return redirect('managerlogin')
+        for errors in form.errors.values():
+            for e in errors:
+                messages.error(request, e)
+        return render(request, 'manager/managerregister.html', {'form': form})
+    return render(request, 'manager/managerregister.html', {'form': managerForm()})
 
 
 def managerlogincheck(request):
-    if request.method == 'POST':
-        sname = request.POST.get('email')
-        print(sname)
-        spasswd = request.POST.get('upasswd')
-        print(spasswd)
-        try:
-            check = managerModel.objects.get(email=sname,passwd=spasswd)
-            # print('usid',usid,'pswd',pswd)
-            print(check)
-            # request.session['name'] = check.name
-            # print("name",check.name)
-            status = check.status
-            print('status',status)
-            if status == "Activated":
-                request.session['email'] = check.email
-                return render(request, 'manager/managerpage.html')
-            else:
-                messages.success(request, 'manager is not activated')
-                return render(request, 'manager/managerlogin.html')
-        except Exception as e:
-            print('Exception is ',str(e))
-            pass
-        messages.success(request,'Invalid name and password')
-        return render(request,'manager/managerlogin.html')
+    if request.method != 'POST':
+        return redirect('managerlogin')
+    if is_locked(request, 'manager'):
+        messages.error(request, 'Too many failed attempts. Please try again in 15 minutes.')
+        return redirect('managerlogin')
+    account = find_account(managerModel, request.POST.get('email'), request.POST.get('upasswd') or '')
+    if account is None:
+        register_failure(request, 'manager')
+        messages.error(request, 'Invalid email or password.')
+        return redirect('managerlogin')
+    if account.status != 'Activated':
+        messages.error(request, 'Your account is waiting for admin approval.')
+        return redirect('managerlogin')
+    clear_failures(request, 'manager')
+    start_session(request, 'manager', account.name, account.email)
+    return redirect('managerhome')
 
 
+@role_required('manager', 'managerlogin')
+def managerhome(request):
+    return render(request, 'manager/managerpage.html')
 
+
+@role_required('manager', 'managerlogin')
 def fileupload(request):
     result = None
     if request.method == 'POST':
@@ -82,6 +73,9 @@ def fileupload(request):
             ext = os.path.splitext(f.name)[1].lower()
             if ext not in SUPPORTED:
                 problems.append("%s: unsupported type" % f.name)
+                continue
+            if f.size > MAX_UPLOAD_MB * 1024 * 1024:
+                problems.append("%s: larger than %d MB" % (f.name, MAX_UPLOAD_MB))
                 continue
             stored = default_storage.save('files/pdfs/' + f.name, f)
             try:
@@ -110,6 +104,7 @@ def fileupload(request):
     return render(request, 'manager/uploadfile.html', {"result": result})
 
 
+@role_required('manager', 'managerlogin')
 def library(request):
     from user.models import Document
     q = (request.GET.get('q') or '').strip()
@@ -126,6 +121,7 @@ def library(request):
     return render(request, 'manager/library.html', context)
 
 
+@role_required('manager', 'managerlogin')
 @require_POST
 def library_delete(request, pk):
     from user.models import Document

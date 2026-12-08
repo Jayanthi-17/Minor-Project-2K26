@@ -1,8 +1,9 @@
 from django import forms
 from user.models import *
 from django.core import validators
+from user.auth_utils import AccountFormMixin
 
-class userForm(forms.ModelForm):
+class userForm(AccountFormMixin, forms.ModelForm):
     name = forms.CharField(widget=forms.TextInput(), required=True, max_length=100,)
     passwd = forms.CharField(widget=forms.PasswordInput(), required=True, max_length=100)
     cwpasswd = forms.CharField(widget=forms.PasswordInput(), required=True, max_length=100)

@@ -3,6 +3,7 @@
 {% block contents %}
 <div class="sl-wrap">
   <div class="sl-resbar"><h2 class="sl-h2" style="margin:20px 0 0">Managers</h2></div>
+  {% if messages %}{% for message in messages %}<div class="sl-alert {% if message.tags == 'success' %}ok{% endif %}" style="margin-top:14px">{{ message }}</div>{% endfor %}{% endif %}
   <div class="sl-toolbar">
     <div class="sl-count"><b>{{ qs|length }}</b> account(s)</div>
     <input class="sl-filter" data-filter-table="sl-table" placeholder="Filter managers...">
@@ -14,8 +15,14 @@
       {% for x in qs %}
         <tr>
           <td>{{ x.id }}</td><td>{{ x.name }}</td><td>{{ x.email }}</td><td>{{ x.mobileno }}</td>
-          <td>{% if x.status == 'waiting' %}<span class="sl-badge warn">Waiting</span>{% else %}<span class="sl-badge good">Activated</span>{% endif %}</td>
-          <td>{% if x.status == 'waiting' %}<a class="sl-mini" href="/activatemanager/?pid={{ x.id }}">Activate</a>{% else %}&mdash;{% endif %}</td>
+          <td>{% if x.status == 'Activated' %}<span class="sl-badge good">Activated</span>{% elif x.status == 'Deactivated' %}<span class="sl-badge bad">Deactivated</span>{% else %}<span class="sl-badge warn">Waiting</span>{% endif %}</td>
+          <td>
+            <form method="post" action="{% url 'activatemanager' %}" style="display:inline">
+              {% csrf_token %}<input type="hidden" name="pid" value="{{ x.id }}">
+              {% if x.status == 'Activated' %}<input type="hidden" name="action" value="deactivate"><button class="sl-mini off" type="submit">Deactivate</button>
+              {% else %}<input type="hidden" name="action" value="activate"><button class="sl-mini" type="submit">Activate</button>{% endif %}
+            </form>
+          </td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="sl-none">No managers have registered yet.</td></tr>

@@ -1,19 +1,16 @@
-from builtins import Exception
-import os
 import time
 
-from django.shortcuts import render, get_object_or_404
-from django.http import HttpResponse
 from django.contrib import messages
-from django.conf import settings
 from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect, render
 
+from manager.models import *
+from user import ltr
+from user.auth_utils import (clear_failures, find_account, is_locked, register_failure,
+                             role_required, start_session)
 from user.forms import *
 from user.models import *
-from manager.models import *
-from user.ranking import compute_weight, clean_query
-from user.search_index import run_search
-from user import ltr
+from user.search_index import clean_query, run_search
 
 PER_PAGE = 10
 
@@ -32,90 +29,67 @@ def site_stats():
 def index(request):
     return render(request, 'index.html', site_stats())
 
-def logout(request):
-    return render(request, "index.html")
 
+def logout(request):
+    request.session.flush()                      # really signs you out
+    return redirect('index')
+
+
+# ------------------------------------------------------------------ user portal
 def userlogin(request):
-    return render(request,'user/userlogin.html')
+    return render(request, 'user/userlogin.html')
 
 
 def userregister(request):
-    if request.method=='POST':
-        form1=userForm(request.POST)
-        if form1.is_valid():
-            form1.save()
-            print("succesfully saved the data")
-            return render(request, "user/userlogin.html")
-            #return HttpResponse("registreration succesfully completed")
-        else:
-            print("form not valied")
-            return HttpResponse("form not valied")
-    else:
-        form=userForm()
-        return render(request,"user/userregister.html",{"form":form})
+    if request.method == 'POST':
+        form = userForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Account created. An admin must approve it before you can sign in.')
+            return redirect('userlogin')
+        for errors in form.errors.values():
+            for e in errors:
+                messages.error(request, e)
+        return render(request, 'user/userregister.html', {'form': form})
+    return render(request, 'user/userregister.html', {'form': userForm()})
 
 
 def userlogincheck(request):
-    if request.method == 'POST':
-        sname = request.POST.get('email')
-        print(sname)
-        spasswd = request.POST.get('upasswd')
-        print(spasswd)
-        try:
-            check = userModel.objects.get(email=sname,passwd=spasswd)
-            # print('usid',usid,'pswd',pswd)
-            print(check)
-            # request.session['name'] = check.name
-            # print("name",check.name)
-            status = check.status
-            print('status',status)
-            if status == "Activated":
-                request.session['email'] = check.email
-                return render(request, 'user/userpage.html')
-            else:
-                messages.success(request, 'user is not activated')
-                return render(request, 'user/userlogin.html')
-        except Exception as e:
-            print('Exception is ',str(e))
-            pass
-        messages.success(request,'Invalid name and password')
-        return render(request,'user/userlogin.html')
+    if request.method != 'POST':
+        return redirect('userlogin')
+    if is_locked(request, 'user'):
+        messages.error(request, 'Too many failed attempts. Please try again in 15 minutes.')
+        return redirect('userlogin')
+    account = find_account(userModel, request.POST.get('email'), request.POST.get('upasswd') or '')
+    if account is None:
+        register_failure(request, 'user')
+        messages.error(request, 'Invalid email or password.')
+        return redirect('userlogin')
+    if account.status != 'Activated':
+        messages.error(request, 'Your account is waiting for admin approval.')
+        return redirect('userlogin')
+    clear_failures(request, 'user')
+    start_session(request, 'user', account.name, account.email)
+    return redirect('userhome')
 
+
+@role_required('user', 'userlogin')
+def userhome(request):
+    return render(request, 'user/userpage.html')
+
+
+# ------------------------------------------------------------------ public search pages
 def search(request):
-    return render(request,'user/search.html')
-
-def usersearchresult(request):
-    filename = request.GET.get('filename')
-    print("document type:",filename)
-    check = uploadmodel.objects.filter(filename=filename)
-    print(check)
-    """for x in check:
-        print(x.filename)
-        print(x.filetype)
-        print(x.id)"""
-    object = check.filter(filename=filename)
-    print("object:",object)
-    return render(request, 'user/usersearchresult.html',{"object":object})
-
-def weight(request):
-    """The old 'Check' link: calculate the weight of one file and save it."""
-    file = request.GET.get('file') or ''
-    base = os.path.basename(file)
-    path = os.path.join(settings.MEDIA_ROOT, 'files', 'pdfs', base)
-    label_name = request.GET.get('filetype') or os.path.splitext(base)[0]
-    s, rank, label = compute_weight(path)
-    weightmodel.objects.update_or_create(
-        file='files/pdfs/' + base,
-        defaults={'filename': label_name, 'weight': s, 'rank': rank, 'label': label},
-    )
-    return render(request, "user/weight.html", {"dict": s})
+    return render(request, 'user/search.html')
 
 
 def pagerank(request):
     return render(request, 'user/search.html')
 
+
 def search1(request):
-    return render(request,'user/search1.html')
+    return render(request, 'user/search1.html')
+
 
 def usersearchresult1(request):
     query = clean_query(request.GET.get('filename'))
@@ -145,6 +119,7 @@ def document(request, pk):
     return render(request, 'user/document.html', {"doc": doc, "query": clean_query(request.GET.get('q'))})
 
 
+@role_required('admin', 'admin1')
 def ranking_model(request):
     """Admin page: how well does the ML re-ranker do compared with plain BM25?"""
     m = ltr.load_metrics()

@@ -1,8 +1,9 @@
 from django import forms
 from manager.models import *
 from django.core import validators
+from user.auth_utils import AccountFormMixin
 
-class managerForm(forms.ModelForm):
+class managerForm(AccountFormMixin, forms.ModelForm):
     name = forms.CharField(widget=forms.TextInput(), required=True, max_length=100,)
     passwd = forms.CharField(widget=forms.PasswordInput(), required=True, max_length=100)
     cwpasswd = forms.CharField(widget=forms.PasswordInput(), required=True, max_length=100)
@@ -24,6 +25,3 @@ class UploadfileForm(forms.ModelForm):
     class Meta:
         model = uploadmodel
         fields = ('filename','filetype','file')
-
-
-

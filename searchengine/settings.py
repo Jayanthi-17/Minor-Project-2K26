@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/2.2/ref/settings/
 
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -19,13 +21,30 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/2.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '0qs=nu%3q++wmm8#w8)&s^ol_f7bp43q@r)xu&r_6mz1n5ps8z'
+def _env_list(name):
+    return [x.strip() for x in os.environ.get(name, '').split(',') if x.strip()]
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+# DEBUG is ON by default on your own computer. On a real server set the environment variable DEBUG=False
+DEBUG = os.environ.get('DEBUG', 'True').strip().lower() in ('1', 'true', 'yes')
+
+# Secrets come from environment variables, never from the code.
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin' if DEBUG else '')
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin' if DEBUG else '')
+if DEBUG and not SECRET_KEY:
+    SECRET_KEY = 'dev-only-key-do-not-use-on-a-server'
+if not DEBUG:
+    if len(SECRET_KEY) < 30:
+        raise ImproperlyConfigured('Set the SECRET_KEY environment variable (a long random string).')
+    if not ADMIN_USERNAME or len(ADMIN_PASSWORD) < 10:
+        raise ImproperlyConfigured('Set ADMIN_USERNAME and ADMIN_PASSWORD (at least 10 characters).')
+
+ALLOWED_HOSTS = _env_list('ALLOWED_HOSTS')            # e.g. yourname.pythonanywhere.com
+CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS')   # e.g. https://yourname.pythonanywhere.com
+
+# Where the database, uploaded files and the trained model live (point this at a persistent disk if the host has one)
+DATA_DIR = os.environ.get('DATA_DIR', BASE_DIR)
 
 
 # Application definition
@@ -78,7 +97,7 @@ WSGI_APPLICATION = 'searchengine.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+        'NAME': os.path.join(DATA_DIR, 'db.sqlite3'),
     }
 }
 
@@ -123,7 +142,30 @@ STATIC_URL = '/static/'
 
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'assets/static'),]
 
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = os.path.join(DATA_DIR, 'media')
 
 MEDIA_URL = '/media/'
 
+
+# ----------------------------------------------------------------------------- production settings
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')      # "python manage.py collectstatic" copies files here
+
+try:                                                     # serves CSS/JS when DEBUG is off (pip install whitenoise)
+    import whitenoise  # noqa: F401
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    if not DEBUG:
+        STORAGES = {
+            'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+            'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+        }
+except ImportError:
+    pass
+
+SESSION_COOKIE_AGE = 8 * 60 * 60                         # sign out automatically after 8 hours
+SESSION_COOKIE_HTTPONLY = True
+
+if not DEBUG:                                            # real server over https
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_REFERRER_POLICY = 'same-origin'

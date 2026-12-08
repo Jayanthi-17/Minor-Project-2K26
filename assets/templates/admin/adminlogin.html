@@ -6,7 +6,7 @@
     <div class="sl-auth-ic">&#128737;</div>
     <h1>Admin sign in</h1>
     <p class="sl-sub">Approve accounts and review the models.</p>
-    {% if messages %}{% for message in messages %}<div class="sl-alert">{{ message }}</div>{% endfor %}{% endif %}
+    {% if messages %}{% for message in messages %}<div class="sl-alert {% if message.tags == 'success' %}ok{% endif %}">{{ message }}</div>{% endfor %}{% endif %}
     <form class="sl-form" method="post" action="{% url 'adminloginentered' %}">
       {% csrf_token %}
       <label>Username<input type="text" name="uname" placeholder="Admin username" required autofocus></label>

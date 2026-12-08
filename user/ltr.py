@@ -147,7 +147,7 @@ def rerank(tokens, cands, bundle):
 # --------------------------------------------------------------------------- storage
 def model_dir():
     from django.conf import settings
-    return os.path.join(settings.BASE_DIR, "models")
+    return os.path.join(getattr(settings, "DATA_DIR", settings.BASE_DIR), "models")
 
 
 _CACHE = {"mtime": None, "bundle": None}
