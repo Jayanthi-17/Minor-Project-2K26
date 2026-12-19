@@ -1,7 +1,7 @@
 Django>=5.2,<6.1
 numpy
 scikit-learn
-xgboost
+xgboost-cpu
 joblib
 pypdf
 whitenoise>=6.6

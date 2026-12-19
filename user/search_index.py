@@ -111,7 +111,12 @@ def run_search(query, page=1, per_page=10, rank="bm25"):
     ensure_table(cur)
     meta = {"rank_used": "bm25", "model_missing": False, "capped": False, "total_all": 0}
 
-    bundle = ltr.load_bundle() if rank == "ml" else None
+    bundle = None
+    if rank == "ml":
+        try:
+            bundle = ltr.load_bundle()
+        except Exception:              # e.g. the model file was saved by a different xgboost version
+            bundle = None
     if rank == "ml" and bundle is None:
         meta["model_missing"] = True
 
